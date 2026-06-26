@@ -1,0 +1,176 @@
+# Issue Tracker — Full Conversation Summary
+**Date:** March 2, 2026  
+**Project:** Unico Connect Issue Tracker  
+
+---
+
+## 1. Backend Startup & Fixes
+
+### Problem
+The Spring Boot backend at `c:\Users\Varun Kalyadapu\OneDrive\Desktop\Unicon-Test\issue-tracker-backend` failed to start due to path issues in `mvnw.cmd`.
+
+### Fix
+- Modified `mvnw.cmd` to properly quote `%JAVACMD%`, classpath, and `maven.multiModuleProjectDirectory` for paths with spaces
+- Started backend on **port 8080** using direct Java invocation
+
+### Files Modified
+- [mvnw.cmd](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/mvnw.cmd)
+
+---
+
+## 2. Backend API Testing — All 12 Endpoints
+
+All endpoints tested and confirmed working:
+
+| # | Endpoint | Method | Result |
+|---|----------|--------|--------|
+| 1 | `/api/issues` | GET | ✅ Returns 16 issues |
+| 2 | `/api/issues` | POST | ✅ Creates new issue |
+| 3 | `/api/issues/{id}` | GET | ✅ Returns single issue |
+| 4 | `/api/issues/{id}/status` | PATCH | ✅ Updates status |
+| 5 | `/api/issues/{id}` | DELETE | ✅ Deletes issue |
+| 6 | `/api/issues/export` | GET | ✅ CSV download |
+| 7 | `/api/issues?priority=CRITICAL` | GET | ✅ Filters by priority |
+| 8 | `/api/issues?status=OPEN` | GET | ✅ Filters by status |
+| 9 | `/api/issues?search=login` | GET | ✅ Search works |
+| 10 | `/api/issues/{id}/comments` | POST | ✅ Adds comment (field: `text`) |
+| 11 | `/api/issues/{id}/comments` | GET | ✅ Lists comments |
+| 12 | `/api/issues/99999` | GET | ✅ Returns 404 |
+
+---
+
+## 3. CORS Configuration Fix
+
+### Problem
+Backend only allowed `http://localhost:5173`, but the frontend runs on `http://localhost:3000`.
+
+### Fix
+Added `http://localhost:3000` to allowed origins in 3 files:
+
+| File | Change |
+|------|--------|
+| [CorsConfig.java](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/src/main/java/com/unicoconnect/issuetracker/config/CorsConfig.java) | Added `localhost:3000` to `allowedOrigins` |
+| [IssueController.java](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/src/main/java/com/unicoconnect/issuetracker/controller/IssueController.java) | Updated `@CrossOrigin` |
+| [CommentController.java](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/src/main/java/com/unicoconnect/issuetracker/controller/CommentController.java) | Updated `@CrossOrigin` |
+
+### Verification
+CORS tested with PowerShell `Invoke-WebRequest` — preflight (OPTIONS) and actual requests all returned correct `Access-Control-Allow-Origin: http://localhost:3000` header.
+
+---
+
+## 4. Frontend-Backend Integration Fix (Critical Bug)
+
+### Root Cause
+The frontend was **never actually connected** to the backend API. Despite having a correctly configured `api.js` with all endpoints, **none of the pages used it**. They all used hardcoded data from `SEED_ISSUES` in `constants.js`.
+
+### Fix — 5 Files Modified
+
+| File | Before (Broken) | After (Fixed) |
+|------|-----------------|---------------|
+| [App.jsx](file:///C:/Users/Varun%20Kalyadapu/Downloads/issue-tracker-project/issue-tracker-project/issue-tracker-frontend/src/App.jsx) | `useState(SEED_ISSUES)` — hardcoded 8 issues | `useEffect → getIssues()` — fetches from backend |
+| [CreateIssue.jsx](file:///C:/Users/Varun%20Kalyadapu/Downloads/issue-tracker-project/issue-tracker-project/issue-tracker-frontend/src/pages/CreateIssue.jsx) | Adds to local state with fake ID | `createIssue(form)` → POST /api/issues |
+| [IssueDetail.jsx](file:///C:/Users/Varun%20Kalyadapu/Downloads/issue-tracker-project/issue-tracker-project/issue-tracker-frontend/src/pages/IssueDetail.jsx) | Hardcoded `SEED_COMMENTS`, local state only | `getComments()`, `updateIssueStatus()`, `postComment()`, `deleteIssue()` |
+| [Kanban.jsx](file:///C:/Users/Varun%20Kalyadapu/Downloads/issue-tracker-project/issue-tracker-project/issue-tracker-frontend/src/pages/Kanban.jsx) | Local state mutation on drag | `updateIssueStatus()` → PATCH API |
+| [Dashboard.jsx](file:///C:/Users/Varun%20Kalyadapu/Downloads/issue-tracker-project/issue-tracker-project/issue-tracker-frontend/src/pages/Dashboard.jsx) | Client-side CSV generation | `exportIssuesCSV()` → GET /api/issues/export |
+
+### Result
+- All CRUD operations now persist to the PostgreSQL database
+- Data survives page refresh
+- All features use the real backend API
+
+---
+
+## 5. Frontend Browser Testing
+
+### Screenshot — Dashboard Loading Real Data
+![Dashboard with backend data](file:///C:/Users/Varun%20Kalyadapu/.gemini/antigravity/brain/d0d361a3-2716-483b-9156-7352bcc7e274/frontend_dashboard_1772443994332.png)
+
+### Screenshot — New Issue Form
+![New Issue form filled](file:///C:/Users/Varun%20Kalyadapu/.gemini/antigravity/brain/d0d361a3-2716-483b-9156-7352bcc7e274/.system_generated/click_feedback/click_feedback_1772444068777.png)
+
+### Recording — Full Test Session
+![Full frontend test recording](file:///C:/Users/Varun%20Kalyadapu/.gemini/antigravity/brain/d0d361a3-2716-483b-9156-7352bcc7e274/frontend_check_1772443950599.webp)
+
+### Results
+- ✅ Issues load from backend (16 issues)
+- ✅ Create issue works (POST)
+- ✅ WebSocket "Live" indicator active
+- ✅ No CORS or JavaScript errors in console
+
+---
+
+## 6. Analytics Page Enhancement
+
+### Problem
+User wanted better visual bars on the **Analytics** page (not Dashboard).
+
+### Enhancement — [Charts.jsx](file:///C:/Users/Varun%20Kalyadapu/Downloads/issue-tracker-project/issue-tracker-project/issue-tracker-frontend/src/pages/Charts.jsx)
+Rewrote with these new visualizations:
+
+1. **Key Metric Cards** — Total Issues, Resolution Rate %, Critical Open count, Team Size
+2. **Status Donut Chart** — with per-status inline progress bars
+3. **Stacked Status Pipeline Bar** — full issue flow at a glance with legend
+4. **Resolution Progress Bar** — orange→green gradient showing resolved %
+5. **Issues by Project** — horizontal bars with percentages
+6. **Issues by Priority** — horizontal bars (Critical → Low)
+7. **Project Health** — stacked status bars per project
+8. **Priority × Project Heatmap** — colored grid showing severity concentration
+9. **Team Workload** — per-assignee bars with status breakdown and "active %" indicator
+
+---
+
+## 7. Swagger API Documentation (In Progress)
+
+### Changes Made
+| File | Change |
+|------|--------|
+| [pom.xml](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/pom.xml) | Added `springdoc-openapi-starter-webmvc-ui` 2.3.0 |
+| [OpenApiConfig.java](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/src/main/java/com/unicoconnect/issuetracker/config/OpenApiConfig.java) | **[NEW]** API metadata (title, description, version) |
+| [IssueController.java](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/src/main/java/com/unicoconnect/issuetracker/controller/IssueController.java) | Added `@Tag`, `@Operation`, `@ApiResponse`, `@Parameter` |
+| [CommentController.java](file:///c:/Users/Varun%20Kalyadapu/OneDrive/Desktop/Unicon-Test/issue-tracker-backend/src/main/java/com/unicoconnect/issuetracker/controller/CommentController.java) | Added `@Tag`, `@Operation`, `@ApiResponse` |
+
+### Swagger UI URL (after restart)
+`http://localhost:8080/swagger-ui.html`
+
+### Status
+Backend was stopped for restart with the new Swagger dependency — **restart pending**.
+
+---
+
+## 8. Deployment Readiness Assessment
+
+| Item | Status |
+|------|--------|
+| All API endpoints working | ✅ |
+| Frontend-backend integration | ✅ Fixed |
+| CORS configuration | ✅ Fixed |
+| Swagger documentation | 🔄 Added, restart needed |
+| Database credentials hardcoded | ⚠️ Should use env vars |
+| No authentication | ⚠️ API is open |
+| `spring.sql.init.mode=always` | ⚠️ Should be `never` for prod |
+| `spring.jpa.show-sql=true` | ⚠️ Should be `false` for prod |
+| `ddl-auto=update` | ⚠️ Should be `validate` for prod |
+
+---
+
+## Tech Stack Summary
+
+| Component | Technology |
+|-----------|-----------|
+| Backend | Spring Boot 3.2.3, Java 17 |
+| Database | PostgreSQL (localhost:5432/issue_tracker) |
+| ORM | JPA/Hibernate |
+| API Docs | springdoc-openapi 2.3.0 (Swagger UI) |
+| WebSocket | Spring STOMP (/topic/issues) |
+| Frontend | React + Vite (port 3000) |
+| Styling | Tailwind CSS |
+| HTTP Client | Axios |
+
+---
+
+## Key Backend Files
+- `application.properties` — DB connection, JPA settings, port 8080
+- `data.sql` — Seeds 14 issues with `ON CONFLICT DO NOTHING`
+- `IssueService.java` — Business logic + WebSocket broadcast
+- `IssueSpecification.java` — Dynamic JPA filtering
+- `GlobalExceptionHandler.java` — Maps exceptions to 404/422/500
